@@ -1,0 +1,49 @@
+package library;
+
+import com.sun.net.httpserver.HttpServer;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+
+public class SimpleServer {
+
+    public static void main(String[] args) throws Exception {
+
+        HttpServer server = HttpServer.create(new InetSocketAddress(8085), 0);
+
+        server.createContext("/books", exchange -> {
+            String response = "Book ID: 1, Title: Java Basics, Author: James";
+            exchange.sendResponseHeaders(200, response.length());
+            OutputStream os = exchange.getResponseBody();
+            os.write(response.getBytes());
+            os.close();
+        });
+        server.createContext("/", exchange -> {
+            String html = """
+                <html>
+                <head><title>Library</title></head>
+                <body>
+                    <h1>My Library</h1>
+                    <button onclick="loadBooks()">Load Books</button>
+                    <p id="output"></p>
+
+                    <script>
+                        function loadBooks() {
+                            fetch('/books')
+                                .then(res => res.text())
+                                .then(data => document.getElementById('output').innerText = data)
+                                .catch(err => document.getElementById('output').innerText = 'Error');
+                        }
+                    </script>
+                </body>
+                </html>
+                """;
+
+            exchange.sendResponseHeaders(200, html.getBytes().length);
+            exchange.getResponseBody().write(html.getBytes());
+            exchange.close();
+        });
+
+        server.start();
+        System.out.println("Server started at http://localhost:8085/books");
+    }
+}

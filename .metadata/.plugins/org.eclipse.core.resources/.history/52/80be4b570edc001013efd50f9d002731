@@ -1,0 +1,25 @@
+server.createContext("/", exchange -> {
+    String html = """
+        <html>
+        <head><title>Library</title></head>
+        <body>
+            <h1>My Library</h1>
+            <button onclick="loadBooks()">Load Books</button>
+            <p id="output"></p>
+
+            <script>
+                function loadBooks() {
+                    fetch('/books')
+                        .then(res => res.text())
+                        .then(data => document.getElementById('output').innerText = data)
+                        .catch(err => document.getElementById('output').innerText = 'Error');
+                }
+            </script>
+        </body>
+        </html>
+        """;
+
+    exchange.sendResponseHeaders(200, html.length());
+    exchange.getResponseBody().write(html.getBytes());
+    exchange.close();
+});

@@ -1,0 +1,205 @@
+package library;
+
+import com.sun.net.httpserver.HttpServer;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.util.HashMap;
+import java.util.Map;
+
+public class SimpleServer {
+
+    // ===== SIMPLE BACKEND DATA =====
+    static class Book {
+        int id;
+        String title;
+        String author;
+        boolean available = true;
+
+        Book(int id, String title, String author) {
+            this.id = id;
+            this.title = title;
+            this.author = author;
+        }
+    }
+
+    static Map<Integer, Book> books = new HashMap<>();
+
+    public static void main(String[] args) throws Exception {
+
+        // Initial books
+        books.put(1, new Book(1, "Java Basics", "James"));
+        books.put(2, new Book(2, "Python Basics", "John"));
+        books.put(3, new Book(3, "Web Development", "Anna"));
+
+        HttpServer server = HttpServer.create(
+                new InetSocketAddress(8081), 0);
+
+        // ================= /books =================
+        server.createContext("/books", exchange -> {
+
+            StringBuilder response = new StringBuilder();
+
+            for (Book b : books.values()) {
+                response.append(b.id).append(",")
+                        .append(b.title).append(",")
+                        .append(b.author).append(",")
+                        .append(b.available ? "Available" : "Rented")
+                        .append("\n");
+            }
+
+            byte[] data = response.toString().getBytes();
+            exchange.sendResponseHeaders(200, data.length);
+            exchange.getResponseBody().write(data);
+            exchange.close();
+        });
+
+        // ================= /rent =================
+        server.createContext("/rent", exchange -> {
+
+            String query = exchange.getRequestURI().getQuery(); // id=1
+            String message = "Invalid request";
+
+            if (query != null && query.startsWith("id=")) {
+                int id = Integer.parseInt(query.substring(3));
+                Book book = books.get(id);
+
+                if (book != null) {
+                    if (book.available) {
+                        book.available = false;
+                        message = "Book ID " + id + " rented successfully";
+                    } else {
+                        message = "Book already rented";
+                    }
+                } else {
+                    message = "Book not found";
+                }
+            }
+
+            byte[] data = message.getBytes();
+            exchange.sendResponseHeaders(200, data.length);
+            exchange.getResponseBody().write(data);
+            exchange.close();
+        });
+
+        // ================= FRONTEND =================
+        server.createContext("/", exchange -> {
+
+            String html = """
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Library Book Rental System</title>
+    <style>
+        body {
+            font-family: Arial;
+            background-color: #f5f5f5;
+            padding: 20px;
+        }
+        h1 {
+            text-align: center;
+        }
+        button {
+            padding: 6px 12px;
+            cursor: pointer;
+        }
+        table {
+            width: 80%;
+            margin: auto;
+            border-collapse: collapse;
+            background: white;
+        }
+        th, td {
+            border: 1px solid #ccc;
+            padding: 10px;
+            text-align: center;
+        }
+        th {
+            background-color: #007bff;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Library Book Rental System</h1>
+
+<center>
+<button onclick="loadBooks()">Load Books</button>
+</center>
+
+<br>
+
+<table id="bookTable" style="display:none;">
+    <tr>
+        <th>ID</th>
+        <th>Title</th>
+        <th>Author</th>
+        <th>Status</th>
+        <th>Action</th>
+    </tr>
+</table>
+
+<script>
+function loadBooks() {
+    fetch('/books')
+        .then(res => res.text())
+        .then(data => {
+            const table = document.getElementById("bookTable");
+            table.style.display = "table";
+
+            table.innerHTML = `
+                <tr>
+                    <th>ID</th>
+                    <th>Title</th>
+                    <th>Author</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            `;
+
+            data.trim().split("\\n").forEach(row => {
+                const cols = row.split(",");
+                const tr = document.createElement("tr");
+
+                cols.forEach(col => {
+                    const td = document.createElement("td");
+                    td.innerText = col;
+                    tr.appendChild(td);
+                });
+
+                const btnTd = document.createElement("td");
+                const btn = document.createElement("button");
+                btn.innerText = "Rent";
+                btn.onclick = () => rentBook(cols[0]);
+                btnTd.appendChild(btn);
+                tr.appendChild(btnTd);
+
+                table.appendChild(tr);
+            });
+        });
+}
+
+function rentBook(id) {
+    fetch('/rent?id=' + id)
+        .then(res => res.text())
+        .then(msg => {
+            alert(msg);
+            loadBooks();
+        });
+}
+</script>
+
+</body>
+</html>
+""";
+
+            byte[] data = html.getBytes();
+            exchange.sendResponseHeaders(200, data.length);
+            exchange.getResponseBody().write(data);
+            exchange.close();
+        });
+
+        server.start();
+        System.out.println("Server started at http://localhost:8081/");
+    }
+}

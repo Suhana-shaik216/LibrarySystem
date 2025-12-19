@@ -1,0 +1,132 @@
+package library;
+
+import com.sun.net.httpserver.HttpServer;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+
+public class SimpleServer {
+
+    public static void main(String[] args) throws Exception {
+
+        HttpServer server = HttpServer.create(
+                new InetSocketAddress(8085), 0);
+
+        // ===== BACKEND : /books =====
+        server.createContext("/books", exchange -> {
+
+            String response =
+                    "1,Java Basics,James\n" +
+                    "2,Python Basics,John\n" +
+                    "3,Web Development,Anna";
+
+            exchange.sendResponseHeaders(200, response.getBytes().length);
+            OutputStream os = exchange.getResponseBody();
+            os.write(response.getBytes());
+            os.close();
+        });
+
+        // ===== FRONTEND : / =====
+        server.createContext("/", exchange -> {
+
+            String html = """
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Library Book Rental System</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f5f5f5;
+            padding: 20px;
+        }
+        h1 {
+            text-align: center;
+        }
+        button {
+            display: block;
+            margin: 20px auto;
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        table {
+            width: 70%;
+            margin: auto;
+            border-collapse: collapse;
+            background: white;
+        }
+        th, td {
+            border: 1px solid #ccc;
+            padding: 10px;
+            text-align: center;
+        }
+        th {
+            background-color: #007bff;
+            color: white;
+        }
+    </style>
+</head>
+
+<body>
+
+<h1>Library Book Rental System</h1>
+
+<button onclick="loadBooks()">View Books</button>
+
+<table id="bookTable" style="display:none;">
+    <tr>
+        <th>Book ID</th>
+        <th>Title</th>
+        <th>Author</th>
+    </tr>
+</table>
+
+<script>
+function loadBooks() {
+    fetch('/books')
+        .then(response => response.text())
+        .then(data => {
+            const table = document.getElementById("bookTable");
+            table.style.display = "table";
+
+            table.innerHTML = `
+                <tr>
+                    <th>Book ID</th>
+                    <th>Title</th>
+                    <th>Author</th>
+                </tr>
+            `;
+
+            const rows = data.trim().split("\\n");
+            rows.forEach(row => {
+                const cols = row.split(",");
+                if (cols.length >= 3) {
+                    const tr = document.createElement("tr");
+                    cols.slice(0,3).forEach(col => {
+                        const td = document.createElement("td");
+                        td.innerText = col;
+                        tr.appendChild(td);
+                    });
+                    table.appendChild(tr);
+                }
+            });
+        })
+        .catch(() => alert("Backend server run cheyyali!"));
+}
+</script>
+
+</body>
+</html>
+""";
+
+            exchange.sendResponseHeaders(200, html.getBytes().length);
+            exchange.getResponseBody().write(html.getBytes());
+            exchange.close();
+        });
+
+        server.start();
+        System.out.println("Server started at http://localhost:8085/");
+    }
+}

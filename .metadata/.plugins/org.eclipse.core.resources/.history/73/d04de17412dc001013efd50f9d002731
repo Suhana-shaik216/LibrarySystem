@@ -1,0 +1,110 @@
+package library;
+
+import com.sun.net.httpserver.HttpServer;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+
+public class SimpleServer {
+
+    public static void main(String[] args) throws Exception {
+
+        HttpServer server = HttpServer.create(new InetSocketAddress(8085), 0);
+
+        server.createContext("/books", exchange -> {
+            String response = "Book ID: 1, Title: Java Basics, Author: James";
+            exchange.sendResponseHeaders(200, response.length());
+            OutputStream os = exchange.getResponseBody();
+            os.write(response.getBytes());
+            os.close();
+        });
+        server.createContext("/", exchange -> {
+
+            String html = """
+            <html>
+            <head>
+                <title>Library System</title>
+                <style>
+                    body {
+                        font-family: Arial;
+                        background-color: #f4f4f4;
+                        padding: 20px;
+                    }
+                    h1 {
+                        color: #333;
+                    }
+                    button {
+                        padding: 10px 15px;
+                        background-color: #007bff;
+                        color: white;
+                        border: none;
+                        cursor: pointer;
+                        border-radius: 5px;
+                    }
+                    table {
+                        margin-top: 20px;
+                        border-collapse: collapse;
+                        width: 60%;
+                        background: white;
+                    }
+                    th, td {
+                        border: 1px solid #ddd;
+                        padding: 10px;
+                        text-align: left;
+                    }
+                    th {
+                        background-color: #007bff;
+                        color: white;
+                    }
+                </style>
+            </head>
+            <body>
+
+                <h1>My Library</h1>
+                <button onclick="loadBooks()">Load Books</button>
+
+                <table id="bookTable" style="display:none;">
+                    <tr>
+                        <th>ID</th>
+                        <th>Title</th>
+                        <th>Author</th>
+                    </tr>
+                </table>
+
+                <script>
+                    function loadBooks() {
+                        fetch('/books')
+                            .then(res => res.text())
+                            .then(data => {
+                                let table = document.getElementById('bookTable');
+                                table.style.display = 'table';
+
+                                let rows = data.split('\\n');
+                                rows.forEach(row => {
+                                    let cols = row.split(',');
+                                    let tr = document.createElement('tr');
+
+                                    cols.forEach(col => {
+                                        let td = document.createElement('td');
+                                        td.innerText = col;
+                                        tr.appendChild(td);
+                                    });
+
+                                    table.appendChild(tr);
+                                });
+                            })
+                            .catch(err => alert("Error connecting to server"));
+                    }
+                </script>
+
+            </body>
+            </html>
+            """;
+
+            exchange.sendResponseHeaders(200, html.getBytes().length);
+            exchange.getResponseBody().write(html.getBytes());
+            exchange.close();
+        });
+        server.start();
+        System.out.println("Server started at http://localhost:8085/books");
+    }
+}
